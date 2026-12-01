@@ -823,25 +823,25 @@ void CM17Control::writeNetwork()
 		m_netLSFn++;
 		if (m_netLSFn >= 6U)
 			m_netLSFn = 0U;
+	} else {
+		// A data-only stream isn't sent on RF, only its link setup frame. It
+		// still has to end, at its EOT frame below or by the network watchdog
+		// in clock(): until then m_netState isn't IDLE, so later network
+		// streams are ignored and RF is not repeated, and the network timeout
+		// doesn't clear it.
+		m_netFrames++;
+	}
 
-		// EOT handling
-		uint16_t fn = (netData[28U] << 8) + (netData[29U] << 0);
-		if ((fn & 0x8000U) == 0x8000U) {
-			LogMessage("M17, received network end of transmission from %s to %s, %.1f seconds", m_source.c_str(), m_dest.c_str(), float(m_netFrames) / 25.0F);
+	// EOT handling
+	uint16_t fn = (netData[28U] << 8) + (netData[29U] << 0);
+	if ((fn & 0x8000U) == 0x8000U) {
+		LogMessage("M17, received network end of transmission from %s to %s, %.1f seconds", m_source.c_str(), m_dest.c_str(), float(m_netFrames) / 25.0F);
 
-			unsigned char data[M17_FRAME_LENGTH_BYTES + 2U];
+		unsigned char data[M17_FRAME_LENGTH_BYTES + 2U];
+		encodeEOTFrame(data);
+		writeQueueNet(data);
 
-			data[0U] = TAG_EOT;
-			data[1U] = 0x00U;
-
-			// Generate the sync
-			for (unsigned int i = 0U; i < M17_FRAME_LENGTH_BYTES; i += M17_SYNC_LENGTH_BYTES)
-				CSync::addM17EOTSync(data + 2U + i);
-
-			writeQueueNet(data);
-
-			writeEndNet();
-		}
+		writeEndNet();
 	}
 }
 
@@ -1157,7 +1157,7 @@ void CM17Control::clock(unsigned int ms)
 	m_rfTimeoutTimer.clock(ms);
 	m_netTimeoutTimer.clock(ms);
 
-	if ((m_netState == RPT_NET_STATE::AUDIO) || (m_netState == RPT_NET_STATE::DATA_AUDIO)) {
+	if ((m_netState == RPT_NET_STATE::AUDIO) || (m_netState == RPT_NET_STATE::DATA_AUDIO) || (m_netState == RPT_NET_STATE::DATA)) {
 		m_networkWatchdog.clock(ms);
 
 		if (m_networkWatchdog.hasExpired()) {
