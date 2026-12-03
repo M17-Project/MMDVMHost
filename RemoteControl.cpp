@@ -155,6 +155,9 @@ REMOTE_COMMAND CRemoteControl::getCommand()
 		} else if (m_args.at(0U) == "cw" && m_args.size() >= CW_ARGS) {
                         // CW command is in the form of "cw <message>"
                         m_command = REMOTE_COMMAND::CW;
+		} else if (m_args.at(0U) == "lights") {
+			// WPSD: "lights": the lights' settings read again and sent.
+			m_command = REMOTE_COMMAND::LIGHTS;
 		} else if (m_args.at(0U) == "reload") {
                         // Reload command is in the form of "reload"
                         m_command = REMOTE_COMMAND::RELOAD;

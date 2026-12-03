@@ -58,7 +58,8 @@ enum class REMOTE_COMMAND {
 	CW,
 	RELOAD,
 	CONNECTION_STATUS,
-	CONFIG_HOSTS
+	CONFIG_HOSTS,
+	LIGHTS
 };
 
 class CRemoteControl {

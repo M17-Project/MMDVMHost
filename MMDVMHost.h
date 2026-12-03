@@ -60,6 +60,10 @@ public:
 private:
   CConf           m_conf;
   CModem*         m_modem;
+  CLights         m_lights;       // WPSD: as last read ([Modem], Lights.h)
+  unsigned int    m_lightsCheck;  // ms since the schedule was looked at
+  std::string     m_lightsZone;   // the TZ set for it
+  bool            lightsDarkNow();
   CDStarControl*  m_dstar;
   CDMRControl*    m_dmr;
   CYSFControl*    m_ysf;

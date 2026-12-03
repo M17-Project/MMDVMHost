@@ -19,6 +19,10 @@
 #if !defined(Defines_H)
 #define	Defines_H
 
+// WPSD MMDVM_HS 1.6.3 (MMDVM_SET_OFFSETS): modes with their own RX/TX offset, in the
+// firmware's order: D-Star, DMR, System Fusion, P25, NXDN, M17.
+const unsigned int MODE_OFFSETS = 6U;
+
 const unsigned char MODE_IDLE    = 0U;
 const unsigned char MODE_DSTAR   = 1U;
 const unsigned char MODE_DMR     = 2U;

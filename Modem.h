@@ -22,6 +22,7 @@
 #include "ModemPort.h"
 #include "RingBuffer.h"
 #include "Defines.h"
+#include "Lights.h"
 #include "Timer.h"
 
 #include <string>
@@ -47,6 +48,11 @@ public:
 
 	void setPort(IModemPort* port);
 	void setRFParams(unsigned int rxFrequency, int rxOffset, unsigned int txFrequency, int txOffset, int txDCOffset, int rxDCOffset, float rfLevel, unsigned int pocsagFrequency);
+	void setModeOffsets(const int* rxOffsets, const int* txOffsets);
+	// WPSD: how the lights work (firmware that says Lights): set before open() to
+	// send them as it opens, or later to send them at once. dark = every light out.
+	void setLights(const CLights& lights);
+	void setLightsDark(bool dark);
 	void setModeParams(bool dstarEnabled, bool dmrEnabled, bool ysfEnabled, bool p25Enabled, bool nxdnEnabled, bool m17Enabled, bool pocsagEnabled, bool fmEnabled);
 	void setLevels(float rxLevel, float cwIdTXLevel, float dstarTXLevel, float dmrTXLevel, float ysfTXLevel, float p25TXLevel, float nxdnTXLevel, float m17TXLevel, float pocsagLevel, float fmTXLevel);
 	void setDMRParams(unsigned int colorCode);
@@ -227,6 +233,11 @@ private:
 	bool                       m_error;
 	unsigned char              m_mode;
 	HW_TYPE                    m_hwType;
+	std::string                m_description;
+	CLights                    m_lights;
+	bool                       m_lightsDark;
+	int                        m_modeRXOffset[MODE_OFFSETS];
+	int                        m_modeTXOffset[MODE_OFFSETS];
 
 	std::string                m_fmCallsign;
 	unsigned int               m_fmCallsignSpeed;
@@ -271,6 +282,8 @@ private:
 	bool setConfig1();
 	bool setConfig2();
 	bool setFrequency();
+	bool setModeOffsets();
+	bool sendLights(bool wait);
 	bool setFMCallsignParams();
 	bool setFMAckParams();
 	bool setFMMiscParams();

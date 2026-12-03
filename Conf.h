@@ -20,6 +20,8 @@
 #define	CONF_H
 
 #include <string>
+#include "Defines.h"
+#include "Lights.h"
 #include <vector>
 
 class CConf
@@ -171,6 +173,15 @@ public:
   bool         getNXDNRemoteGateway() const;
   unsigned int getNXDNTXHang() const;
   unsigned int getNXDNModeHang() const;
+
+  // WPSD: per-mode offsets by MODE_OFFSETS index (D-Star, DMR, YSF, P25, NXDN, M17)
+  int          getModeRXOffset(unsigned int mode) const;
+  int          getModeTXOffset(unsigned int mode) const;
+
+  // WPSD: how the modem's lights work ([Modem], see Lights.h), and the file,
+  // read again for them by the "lights" remote command.
+  const CLights& getLights() const;
+  std::string  getFile() const;
 
   // The M17 section
   bool         getM17Enabled() const;
@@ -491,6 +502,10 @@ private:
   bool         m_nxdnRemoteGateway;
   unsigned int m_nxdnTXHang;
   unsigned int m_nxdnModeHang;
+
+  int          m_modeRXOffset[MODE_OFFSETS];
+  int          m_modeTXOffset[MODE_OFFSETS];
+  CLights      m_lights;
 
   bool         m_m17Enabled;
   unsigned int m_m17CAN;
