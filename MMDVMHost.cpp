@@ -135,6 +135,9 @@ int main(int argc, char** argv)
 CMMDVMHost::CMMDVMHost(const std::string& confFile) :
 m_conf(confFile),
 m_modem(nullptr),
+m_lights(),
+m_lightsCheck(0U),
+m_lightsZone(),
 m_dstar(nullptr),
 m_dmr(nullptr),
 m_ysf(nullptr),
@@ -1145,6 +1148,13 @@ int CMMDVMHost::run()
 
 		m_modem->clock(ms);
 
+		// WPSD: the lights' schedule, looked at each second.
+		m_lightsCheck += ms;
+		if (m_lightsCheck >= 1000U) {
+			m_lightsCheck = 0U;
+			m_modem->setLightsDark(lightsDarkNow());
+		}
+
 		if (!m_fixedMode)
 			m_modeTimer.clock(ms);
 
@@ -1450,6 +1460,20 @@ bool CMMDVMHost::createModem()
 	m_modem->setModeParams(m_dstarEnabled, m_dmrEnabled, m_ysfEnabled, m_p25Enabled, m_nxdnEnabled, m_m17Enabled, m_pocsagEnabled, m_fmEnabled);
 	m_modem->setLevels(rxLevel, cwIdTXLevel, dstarTXLevel, dmrTXLevel, ysfTXLevel, p25TXLevel, nxdnTXLevel, m17TXLevel, pocsagTXLevel, fmTXLevel);
 	m_modem->setRFParams(rxFrequency, rxOffset, txFrequency, txOffset, txDCOffset, rxDCOffset, rfLevel, pocsagFrequency);
+	{
+		// WPSD: the lights, the schedule's as of now (run() keeps it).
+		m_lights = m_conf.getLights();
+		m_modem->setLightsDark(lightsDarkNow());
+		m_modem->setLights(m_lights);
+	}
+	{
+		int modeRX[MODE_OFFSETS], modeTX[MODE_OFFSETS];
+		for (unsigned int i = 0U; i < MODE_OFFSETS; i++) {
+			modeRX[i] = m_conf.getModeRXOffset(i);
+			modeTX[i] = m_conf.getModeTXOffset(i);
+		}
+		m_modem->setModeOffsets(modeRX, modeTX);
+	}
 	m_modem->setDMRParams(colorCode);
 	m_modem->setYSFParams(lowDeviation, ysfTXHang);
 	m_modem->setP25Params(p25TXHang);
@@ -2661,6 +2685,18 @@ void CMMDVMHost::remoteControl()
 	case REMOTE_COMMAND::RELOAD:
 		m_reload = true;
 		break;
+	case REMOTE_COMMAND::LIGHTS: {
+			// WPSD: the lights from the settings file as it is now, sent at once.
+			CConf conf(m_conf.getFile());
+			if (conf.read()) {
+				m_lights = conf.getLights();
+				m_modem->setLightsDark(lightsDarkNow());
+				m_modem->setLights(m_lights);
+			} else {
+				LogWarning("Could not read %s again for the lights", m_conf.getFile().c_str());
+			}
+		}
+		break;
 	default:
 		break;
 	}
@@ -2728,4 +2764,29 @@ void CMMDVMHost::buildNetworkHostsString(std::string &str)
 	str += std::string(" nxdn:\"") + ((m_nxdnEnabled && (m_nxdnNetwork != nullptr)) ? m_conf.getNXDNGatewayAddress() : "NONE") + "\"";
 	str += std::string(" m17:\"") + ((m_m17Enabled && (m_m17Network != nullptr)) ? m_conf.getM17GatewayAddress() : "NONE") + "\"";
 	str += std::string(" fm:\"") + ((m_fmEnabled && (m_fmNetwork != nullptr)) ? m_conf.getFMGatewayAddress() : "NONE") + "\"";
+}
+
+// WPSD: whether the lights' schedule has them dark now (local time; LightsZone
+// sets TZ, empty keeps the system's).
+bool CMMDVMHost::lightsDarkNow()
+{
+	if (m_lights.zone() != m_lightsZone) {
+		m_lightsZone = m_lights.zone();
+		// empty: back to the TZ MMDVMHost started with (the container's), not UTC
+		static const char* startTZ = ::getenv("TZ");
+		static const std::string start = startTZ != nullptr ? startTZ : "";
+		if (m_lightsZone.empty() && start.empty())
+			::unsetenv("TZ");
+		else if (m_lightsZone.empty())
+			::setenv("TZ", start.c_str(), 1);
+		else
+			::setenv("TZ", m_lightsZone.c_str(), 1);
+		::tzset();
+	}
+
+	time_t now = ::time(nullptr);
+	struct tm local;
+	::localtime_r(&now, &local);
+
+	return m_lights.scheduledDark(local);
 }

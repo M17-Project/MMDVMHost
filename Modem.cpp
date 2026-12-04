@@ -47,6 +47,8 @@ const unsigned char MMDVM_GET_STATUS  = 0x01U;
 const unsigned char MMDVM_SET_CONFIG  = 0x02U;
 const unsigned char MMDVM_SET_MODE    = 0x03U;
 const unsigned char MMDVM_SET_FREQ    = 0x04U;
+const unsigned char MMDVM_SET_OFFSETS = 0x0EU;  // WPSD MMDVM_HS 1.6.3 (ModeOffsets)
+const unsigned char MMDVM_SET_LIGHTS  = 0x0FU;  // WPSD MMDVM_HS 1.6.2 (Lights)
 
 const unsigned char MMDVM_SEND_CWID   = 0x0AU;
 
@@ -245,6 +247,22 @@ m_capabilities2(0x00U),
 m_serialDataLen(0U)
 {
 	m_buffer = new unsigned char[BUFFER_LENGTH];
+
+	for (unsigned int i = 0U; i < MODE_OFFSETS; i++)
+		m_modeRXOffset[i] = m_modeTXOffset[i] = 0;
+
+	m_lightsDark = false;
+}
+
+void CModem::setModeOffsets(const int* rxOffsets, const int* txOffsets)
+{
+	assert(rxOffsets != nullptr);
+	assert(txOffsets != nullptr);
+
+	for (unsigned int i = 0U; i < MODE_OFFSETS; i++) {
+		m_modeRXOffset[i] = rxOffsets[i];
+		m_modeTXOffset[i] = txOffsets[i];
+	}
 }
 
 CModem::~CModem()
@@ -358,6 +376,11 @@ bool CModem::open()
 		return false;
 	}
 
+	// Firmware that can't take them is never sent them, and one that NAKs them
+	// still runs, on [Modem]'s offsets alone.
+	if (m_description.find(" ModeOffsets") != std::string::npos && !setModeOffsets())
+		LogWarning("The modem refused the per-mode offsets; using [Modem] RXOffset and TXOffset only");
+
 	ret = writeConfig();
 	if (!ret) {
 		m_port->close();
@@ -401,6 +424,11 @@ bool CModem::open()
 			}
 		}
 	}
+
+	// WPSD: the lights, to firmware that says Lights. One that NAKs them still
+	// runs, its lights as its build set them.
+	if (m_description.find(" Lights") != std::string::npos && !sendLights(true))
+		LogWarning("The modem refused the lights settings; its lights work as its firmware was built");
 
 	m_statusTimer.start();
 
@@ -1995,12 +2023,14 @@ bool CModem::readVersion()
 				switch (m_protocolVersion) {
 				case 1U:
 					LogInfo("MMDVM protocol version: 1, description: %.*s", m_length - 4U, m_buffer + 4U);
+					m_description.assign((const char*)(m_buffer + 4U), m_length - 4U);
 					m_capabilities1 = CAP1_DSTAR | CAP1_DMR | CAP1_YSF | CAP1_P25 | CAP1_NXDN | CAP1_M17;
 					m_capabilities2 = CAP2_POCSAG;
 					return true;
 
 				case 2U:
 					LogInfo("MMDVM protocol version: 2, description: %.*s", m_length - 23U, m_buffer + 23U);
+					m_description.assign((const char*)(m_buffer + 23U), m_length - 23U);
 					switch (m_buffer[6U]) {
 					case 0U:
 						LogInfo("CPU: Atmel ARM, UDID: %02X%02X%02X%02X%02X%02X%02X%02X%02X%02X%02X%02X%02X%02X%02X%02X", m_buffer[7U], m_buffer[8U], m_buffer[9U], m_buffer[10U], m_buffer[11U], m_buffer[12U], m_buffer[13U], m_buffer[14U], m_buffer[15U], m_buffer[16U], m_buffer[17U], m_buffer[18U], m_buffer[19U], m_buffer[20U], m_buffer[21U], m_buffer[22U]);
@@ -2392,6 +2422,118 @@ bool CModem::setFrequency()
 	}
 
 	return true;
+}
+
+// WPSD: MMDVM_SET_OFFSETS, sent after SET_FREQ to firmware that says ModeOffsets
+// (zeros too, so offsets from an earlier run are cleared): an RX and a TX offset per
+// mode, signed 16-bit little-endian, in MODE_OFFSETS order (the sixth is M17).
+bool CModem::setModeOffsets()
+{
+	assert(m_port != nullptr);
+
+	unsigned char buffer[3U + MODE_OFFSETS * 4U];
+	::memset(buffer, 0x00U, sizeof(buffer));
+
+	buffer[0U] = MMDVM_FRAME_START;
+	buffer[1U] = sizeof(buffer);
+	buffer[2U] = MMDVM_SET_OFFSETS;
+
+	for (unsigned int i = 0U; i < MODE_OFFSETS; i++) {
+		int rx = m_modeRXOffset[i] > 10000 ? 10000 : (m_modeRXOffset[i] < -10000 ? -10000 : m_modeRXOffset[i]);
+		int tx = m_modeTXOffset[i] > 10000 ? 10000 : (m_modeTXOffset[i] < -10000 ? -10000 : m_modeTXOffset[i]);
+		buffer[3U + i * 4U + 0U] = (unsigned char)(uint16_t(int16_t(rx)) >> 0);
+		buffer[3U + i * 4U + 1U] = (unsigned char)(uint16_t(int16_t(rx)) >> 8);
+		buffer[3U + i * 4U + 2U] = (unsigned char)(uint16_t(int16_t(tx)) >> 0);
+		buffer[3U + i * 4U + 3U] = (unsigned char)(uint16_t(int16_t(tx)) >> 8);
+	}
+
+	int ret = m_port->write(buffer, sizeof(buffer));
+	if (ret != int(sizeof(buffer)))
+		return false;
+
+	unsigned int count = 0U;
+	RESP_TYPE_MMDVM resp;
+	do {
+		CThread::sleep(10U);
+
+		resp = getResponse();
+		if ((resp == RESP_TYPE_MMDVM::OK) && (m_buffer[2U] != MMDVM_ACK) && (m_buffer[2U] != MMDVM_NAK)) {
+			count++;
+			if (count >= MAX_RESPONSES) {
+				LogError("The MMDVM is not responding to the SET_OFFSETS command");
+				return false;
+			}
+		}
+	} while ((resp == RESP_TYPE_MMDVM::OK) && (m_buffer[2U] != MMDVM_ACK) && (m_buffer[2U] != MMDVM_NAK));
+
+	if (resp != RESP_TYPE_MMDVM::OK || m_buffer[2U] == MMDVM_NAK)
+		return false;
+
+	LogInfo("Per-mode offsets sent: D-Star %d/%d, DMR %d/%d, YSF %d/%d, P25 %d/%d, NXDN %d/%d, M17 %d/%d Hz (RX/TX)",
+		m_modeRXOffset[0U], m_modeTXOffset[0U], m_modeRXOffset[1U], m_modeTXOffset[1U], m_modeRXOffset[2U], m_modeTXOffset[2U],
+		m_modeRXOffset[3U], m_modeTXOffset[3U], m_modeRXOffset[4U], m_modeTXOffset[4U], m_modeRXOffset[5U], m_modeTXOffset[5U]);
+
+	return true;
+}
+
+void CModem::setLights(const CLights& lights)
+{
+	m_lights = lights;
+
+	if (m_port != nullptr && m_description.find(" Lights") != std::string::npos)
+		sendLights(false);
+}
+
+void CModem::setLightsDark(bool dark)
+{
+	if (dark == m_lightsDark)
+		return;
+
+	m_lightsDark = dark;
+
+	if (m_port != nullptr && m_description.find(" Lights") != std::string::npos)
+		sendLights(false);
+}
+
+// WPSD: MMDVM_SET_LIGHTS, nine bytes (see Lights.h and the firmware's
+// CIO::setLights). wait: as the modem opens, for its ACK; later, sent alone,
+// its ACK or NAK read by clock() like any other.
+bool CModem::sendLights(bool wait)
+{
+	assert(m_port != nullptr);
+
+	unsigned char buffer[3U + 9U];
+
+	buffer[0U] = MMDVM_FRAME_START;
+	buffer[1U] = sizeof(buffer);
+	buffer[2U] = MMDVM_SET_LIGHTS;
+	m_lights.bytes(buffer + 3U, m_lightsDark);
+
+	int ret = m_port->write(buffer, sizeof(buffer));
+	if (ret != int(sizeof(buffer)))
+		return false;
+
+	LogInfo("Lights: %s", m_lights.describe(m_lightsDark).c_str());
+
+	if (!wait)
+		return true;
+
+	unsigned int count = 0U;
+	RESP_TYPE_MMDVM resp;
+	do {
+		CThread::sleep(10U);
+
+		resp = getResponse();
+		if ((resp == RESP_TYPE_MMDVM::OK) && (m_buffer[2U] != MMDVM_ACK) && (m_buffer[2U] != MMDVM_NAK)) {
+			count++;
+			if (count >= MAX_RESPONSES) {
+				LogError("The MMDVM is not responding to the SET_LIGHTS command");
+				return false;
+			}
+		}
+	} while ((resp == RESP_TYPE_MMDVM::OK) && (m_buffer[2U] != MMDVM_ACK) && (m_buffer[2U] != MMDVM_NAK));
+
+	return !(resp == RESP_TYPE_MMDVM::OK && m_buffer[2U] == MMDVM_NAK);
 }
 
 RESP_TYPE_MMDVM CModem::getResponse()
