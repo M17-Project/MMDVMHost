@@ -510,6 +510,9 @@ void CModem::setTransparentDataParams(unsigned int sendFrameType)
 
 bool CModem::open()
 {
+	// A failed open only closes the port, never deletes it: the modem
+	// reset in clock() calls open() again until the modem answers, and
+	// the destructor deletes the port.
 	::LogMessage("Opening the MMDVM");
 
 	bool ret = m_port->open();
@@ -519,8 +522,6 @@ bool CModem::open()
 	ret = readVersion();
 	if (!ret) {
 		m_port->close();
-		delete m_port;
-		m_port = nullptr;
 		return false;
 	} else {
 		/* Stopping the inactivity timer here when a firmware version has been
@@ -531,8 +532,6 @@ bool CModem::open()
 	ret = setFrequency();
 	if (!ret) {
 		m_port->close();
-		delete m_port;
-		m_port = nullptr;
 		return false;
 	}
 
@@ -544,8 +543,6 @@ bool CModem::open()
 	ret = writeConfig();
 	if (!ret) {
 		m_port->close();
-		delete m_port;
-		m_port = nullptr;
 		return false;
 	}
 
@@ -554,24 +551,18 @@ bool CModem::open()
 		ret = setFMCallsignParams();
 		if (!ret) {
 			m_port->close();
-			delete m_port;
-			m_port = nullptr;
 			return false;
 		}
 
 		ret = setFMAckParams();
 		if (!ret) {
 			m_port->close();
-			delete m_port;
-			m_port = nullptr;
 			return false;
 		}
 
 		ret = setFMMiscParams();
 		if (!ret) {
 			m_port->close();
-			delete m_port;
-			m_port = nullptr;
 			return false;
 		}
 
@@ -579,8 +570,6 @@ bool CModem::open()
 			ret = setFMExtParams();
 			if (!ret) {
 				m_port->close();
-				delete m_port;
-				m_port = nullptr;
 				return false;
 			}
 		}
