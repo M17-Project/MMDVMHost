@@ -85,6 +85,7 @@ m_rfCollectingLSF(),
 m_rfCollectedLSF(),
 m_rfLSFn(0U),
 m_netLSF(),
+m_netMetaCallsign(false),
 m_netLSFn(0U),
 m_rfTextBits(0x00U),
 m_netTextBits(0x00U),
@@ -679,6 +680,8 @@ void CM17Control::writeNetwork()
 
 		m_netLSF.setSource(m_callsign);
 		m_netLSF.setCAN(m_can);
+		m_netMetaCallsign = false;
+		addNetSourceMeta();
 
 		unsigned char dataType = m_netLSF.getDataType();
 		switch (dataType) {
@@ -739,6 +742,7 @@ void CM17Control::writeNetwork()
 
 			m_netLSF.setSource(m_callsign);
 			m_netLSF.setCAN(m_can);
+			addNetSourceMeta();
 
 			unsigned char encryptionType    = m_netLSF.getEncryptionType();
 			unsigned char encryptionSubType = m_netLSF.getEncryptionSubType();
@@ -1125,6 +1129,42 @@ void CM17Control::encodeEOTFrame(unsigned char* data) const
 
 	for (unsigned int i = 0U; i < M17_FRAME_LENGTH_BYTES; i += M17_SYNC_LENGTH_BYTES)
 		CSync::addM17EOTSync(data + 2U + i);
+}
+
+void CM17Control::addNetSourceMeta()
+{
+	// The source field now holds our callsign, so keep the original source
+	// on RF as extended callsign META data (callsign 1 = originator,
+	// callsign 2 = destination/reflector), as createRFLSF() does for RF
+	// repeats. If the stream carries META text or GPS of its own, send it and
+	// the callsigns in turn, one LSF cycle (six frames) each.
+	if (m_netLSF.getEncryptionType() != M17_ENCRYPTION_TYPE_NONE)
+		return;
+
+	unsigned char subType = m_netLSF.getEncryptionSubType();
+	if (subType == M17_ENCRYPTION_SUB_TYPE_CALLSIGNS)
+		return;
+
+	unsigned char meta[M17_META_LENGTH_BYTES];
+	m_netLSF.getMeta(meta);
+
+	bool empty = (subType == M17_ENCRYPTION_SUB_TYPE_TEXT);
+	for (unsigned int i = 0U; empty && (i < M17_META_LENGTH_BYTES); i++) {
+		if (meta[i] != 0x00U)
+			empty = false;
+	}
+
+	// Alternate with the sender's own META data
+	m_netMetaCallsign = !m_netMetaCallsign;
+	if (!empty && !m_netMetaCallsign)
+		return;
+
+	::memset(meta, 0x00U, M17_META_LENGTH_BYTES);
+	CM17Utils::encodeCallsign(m_source, meta + 0U);
+	CM17Utils::encodeCallsign(m_dest,   meta + 6U);
+
+	m_netLSF.setEncryptionSubType(M17_ENCRYPTION_SUB_TYPE_CALLSIGNS);
+	m_netLSF.setMeta(meta);
 }
 
 void CM17Control::createRFLSF(bool addCallsign)

@@ -75,6 +75,7 @@ private:
 	CM17LSF                    m_rfCollectedLSF;
 	unsigned int               m_rfLSFn;
 	CM17LSF                    m_netLSF;
+	bool                       m_netMetaCallsign;
 	unsigned int               m_netLSFn;
 	unsigned char              m_rfTextBits;
 	unsigned char              m_netTextBits;
@@ -118,6 +119,7 @@ private:
 	bool checkCallsign(const std::string& source) const;
 
 	void createRFLSF(bool addCallsign);
+	void addNetSourceMeta();
 
 	void writeEndRF();
 	void writeEndNet();
