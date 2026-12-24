@@ -818,10 +818,17 @@ int CMMDVMHost::run()
 		LogInfo("    Self Only: %s", selfOnly ? "yes" : "no");
 		LogInfo("    Remote Gateway: %s", remoteGateway ? "yes" : "no");
 		LogInfo("    Soft ID: %s", softId ? "yes" : "no");
+		LogInfo("    APRS: %s", m_conf.getP25APRSEnabled() ? "yes" : "no");
 		LogInfo("    TX Hang: %us", txHang);
 		LogInfo("    Mode Hang: %us", m_p25RFModeHang);
 
-		m_p25 = new CP25Control(nac, id, selfOnly, uidOverride, m_p25Network, m_timeout, m_duplex, m_dmrLookup, remoteGateway, softId, rssi);
+		// Gates positions received in the Motorola embedded GPS link control
+		// to APRSGateway. Owned by CP25Control once passed in.
+		CP25APRSWriter* aprs = nullptr;
+		if (m_conf.getP25APRSEnabled())
+			aprs = new CP25APRSWriter(m_conf.getCallsign(), m_conf.getP25APRSSuffix(), m_conf.getP25APRSSymbol(), m_conf.getP25APRSComment(), m_conf.getP25APRSInterval(), m_conf.getP25APRSExpired());
+
+		m_p25 = new CP25Control(nac, id, selfOnly, uidOverride, m_p25Network, m_timeout, m_duplex, m_dmrLookup, remoteGateway, softId, aprs, rssi);
 
 		std::vector<unsigned int> p25WhiteList = m_conf.getP25WhiteList();
 		if (p25WhiteList.size() > 0U)
@@ -1354,9 +1361,9 @@ int CMMDVMHost::run()
 		if (transparentSocket != nullptr) {
 			sockaddr_storage address;
 			unsigned int addrlen;
-			len = transparentSocket->read(data, 200U, address, addrlen);
-			if (len > 0U)
-				m_modem->writeTransparentData(data, len);
+			int ret = transparentSocket->read(data, 200U, address, addrlen);
+			if (ret > 0)
+				m_modem->writeTransparentData(data, (unsigned int)ret);
 		}
 
 		processMQTT();
