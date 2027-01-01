@@ -33,7 +33,7 @@ enum class SECTION {
 	LOG,
 	MQTT,
 	CWID,
-#if defined(USE_DMR) || defined(USE_P25)
+#if defined(USE_DMR) || defined(USE_P25) || defined(USE_DPMR)
 	DMRID_LOOKUP,
 #endif
 #if defined(USE_NXDN)
@@ -60,6 +60,9 @@ enum class SECTION {
 #if defined(USE_M17)
 	M17,
 #endif
+#if defined(USE_DPMR)
+	DPMR,
+#endif
 #if defined(USE_POCSAG)
 	POCSAG,
 #endif
@@ -83,6 +86,9 @@ enum class SECTION {
 #endif
 #if defined(USE_M17)
 	M17_NETWORK,
+#endif
+#if defined(USE_DPMR)
+	DPMR_NETWORK,
 #endif
 #if defined(USE_POCSAG)
 	POCSAG_NETWORK,
@@ -113,7 +119,7 @@ m_mqttPassword(),
 m_cwIdEnabled(false),
 m_cwIdTime(10U),
 m_cwIdCallsign(),
-#if defined(USE_DMR) || defined(USE_P25)
+#if defined(USE_DMR) || defined(USE_P25) || defined(USE_DPMR)
 m_dmrIdLookupFile(),
 m_dmrIdLookupTime(0U),
 #endif
@@ -152,6 +158,7 @@ m_modemYSFTXLevel(50.0F),
 m_modemP25TXLevel(50.0F),
 m_modemNXDNTXLevel(50.0F),
 m_modemM17TXLevel(50.0F),
+m_modemDPMRTXLevel(50.0F),
 m_modemPOCSAGTXLevel(50.0F),
 m_modemFMTXLevel(50.0F),
 m_modemRSSIMappingFile(),
@@ -254,6 +261,14 @@ m_m17AllowEncryption(false),
 m_m17TXHang(5U),
 #endif
 m_m17ModeHang(10U),
+#if defined(USE_DPMR)
+m_dpmrEnabled(false),
+m_dpmrId(),
+m_dpmrChannelCode(-1),
+m_dpmrSelfOnly(false),
+m_dpmrTXHang(5U),
+#endif
+m_dpmrModeHang(10U),
 #if defined(USE_POCSAG)
 m_pocsagEnabled(false),
 #endif
@@ -369,6 +384,18 @@ m_m17NetworkModeHang(3U),
 #if defined(USE_M17)
 m_m17NetworkDebug(false),
 #endif
+#if defined(USE_DPMR)
+m_dpmrNetworkEnabled(false),
+m_dpmrGatewayAddress(),
+m_dpmrGatewayPort(0U),
+m_dpmrLocalAddress(),
+m_dpmrLocalPort(0U),
+#endif
+m_dpmrNetworkModeHang(3U),
+#if defined(USE_DPMR)
+m_dpmrNetworkJitter(320U),
+m_dpmrNetworkDebug(false),
+#endif
 #if defined(USE_POCSAG)
 m_pocsagNetworkEnabled(false),
 m_pocsagGatewayAddress(),
@@ -453,7 +480,7 @@ bool CConf::read()
 				section = SECTION::MQTT;
 			else if (::strncmp(buffer, "[CW Id]", 7U) == 0)
 				section = SECTION::CWID;
-#if defined(USE_DMR) || defined(USE_P25)
+#if defined(USE_DMR) || defined(USE_P25) || defined(USE_DPMR)
 			else if (::strncmp(buffer, "[DMR Id Lookup]", 15U) == 0)
 				section = SECTION::DMRID_LOOKUP;
 #endif
@@ -491,6 +518,10 @@ bool CConf::read()
 			else if (::strncmp(buffer, "[M17]", 5U) == 0)
 				section = SECTION::M17;
 #endif
+#if defined(USE_DPMR)
+			else if (::strncmp(buffer, "[dPMR]", 6U) == 0)
+				section = SECTION::DPMR;
+#endif
 #if defined(USE_POCSAG)
 			else if (::strncmp(buffer, "[POCSAG]", 8U) == 0)
 				section = SECTION::POCSAG;
@@ -522,6 +553,10 @@ bool CConf::read()
 #if defined(USE_M17)
 			else if (::strncmp(buffer, "[M17 Network]", 13U) == 0)
 				section = SECTION::M17_NETWORK;
+#endif
+#if defined(USE_DPMR)
+			else if (::strncmp(buffer, "[dPMR Network]", 14U) == 0)
+				section = SECTION::DPMR_NETWORK;
 #endif
 #if defined(USE_POCSAG)
 			else if (::strncmp(buffer, "[POCSAG Network]", 16U) == 0)
@@ -579,12 +614,12 @@ bool CConf::read()
 			else if (::strcmp(key, "Duplex") == 0)
 				m_duplex = ::atoi(value) == 1;
 			else if (::strcmp(key, "ModeHang") == 0)
-				m_dstarNetworkModeHang = m_dmrNetworkModeHang = m_fusionNetworkModeHang = m_p25NetworkModeHang = m_nxdnNetworkModeHang = m_m17NetworkModeHang = m_fmNetworkModeHang = 
-				m_dstarModeHang        = m_dmrModeHang        = m_fusionModeHang        = m_p25ModeHang        = m_nxdnModeHang        = m_m17ModeHang        = m_fmModeHang        = (unsigned int)::atoi(value);
+				m_dstarNetworkModeHang = m_dmrNetworkModeHang = m_fusionNetworkModeHang = m_p25NetworkModeHang = m_nxdnNetworkModeHang = m_m17NetworkModeHang = m_dpmrNetworkModeHang = m_fmNetworkModeHang = 
+				m_dstarModeHang        = m_dmrModeHang        = m_fusionModeHang        = m_p25ModeHang        = m_nxdnModeHang        = m_m17ModeHang        = m_dpmrModeHang        = m_fmModeHang        = (unsigned int)::atoi(value);
 			else if (::strcmp(key, "RFModeHang") == 0)
-				m_dstarModeHang = m_dmrModeHang = m_fusionModeHang = m_p25ModeHang = m_nxdnModeHang = m_m17ModeHang = m_fmModeHang = (unsigned int)::atoi(value);
+				m_dstarModeHang = m_dmrModeHang = m_fusionModeHang = m_p25ModeHang = m_nxdnModeHang = m_m17ModeHang = m_dpmrModeHang = m_fmModeHang = (unsigned int)::atoi(value);
 			else if (::strcmp(key, "NetModeHang") == 0)
-				m_dstarNetworkModeHang = m_dmrNetworkModeHang = m_fusionNetworkModeHang = m_p25NetworkModeHang = m_nxdnNetworkModeHang = m_m17NetworkModeHang = m_fmNetworkModeHang = (unsigned int)::atoi(value);
+				m_dstarNetworkModeHang = m_dmrNetworkModeHang = m_fusionNetworkModeHang = m_p25NetworkModeHang = m_nxdnNetworkModeHang = m_m17NetworkModeHang = m_dpmrNetworkModeHang = m_fmNetworkModeHang = (unsigned int)::atoi(value);
 			else if (::strcmp(key, "Daemon") == 0)
 				m_daemon = ::atoi(value) == 1;
 		} else if (section == SECTION::LOG) {
@@ -618,7 +653,7 @@ bool CConf::read()
 					value[i] = ::toupper(value[i]);
 				m_cwIdCallsign = value;
 			}
-#if defined(USE_DMR) || defined(USE_P25)
+#if defined(USE_DMR) || defined(USE_P25) || defined(USE_DPMR)
 		} else if (section == SECTION::DMRID_LOOKUP) {
 			if (::strcmp(key, "File") == 0)
 				m_dmrIdLookupFile = value;
@@ -684,7 +719,7 @@ bool CConf::read()
 			else if (::strcmp(key, "RXLevel") == 0)
 				m_modemRXLevel = float(::atof(value));
 			else if (::strcmp(key, "TXLevel") == 0)
-				m_modemFMTXLevel = m_modemCWIdTXLevel = m_modemDStarTXLevel = m_modemDMRTXLevel = m_modemYSFTXLevel = m_modemP25TXLevel = m_modemNXDNTXLevel = m_modemM17TXLevel = m_modemPOCSAGTXLevel = float(::atof(value));
+				m_modemFMTXLevel = m_modemCWIdTXLevel = m_modemDStarTXLevel = m_modemDMRTXLevel = m_modemYSFTXLevel = m_modemP25TXLevel = m_modemNXDNTXLevel = m_modemM17TXLevel = m_modemDPMRTXLevel = m_modemPOCSAGTXLevel = float(::atof(value));
 			else if (::strcmp(key, "CWIdTXLevel") == 0)
 				m_modemCWIdTXLevel = float(::atof(value));
 #if defined(USE_DSTAR)
@@ -710,6 +745,10 @@ bool CConf::read()
 #if defined(USE_M17)
 			else if (::strcmp(key, "M17TXLevel") == 0)
 				m_modemM17TXLevel = float(::atof(value));
+#endif
+#if defined(USE_DPMR)
+			else if (::strcmp(key, "dPMRTXLevel") == 0)
+				m_modemDPMRTXLevel = float(::atof(value));
 #endif
 #if defined(USE_POCSAG)
 			else if (::strcmp(key, "POCSAGTXLevel") == 0)
@@ -998,6 +1037,21 @@ bool CConf::read()
 			else if (::strcmp(key, "ModeHang") == 0)
 				m_m17ModeHang = (unsigned int)::atoi(value);
 #endif
+#if defined(USE_DPMR)
+		} else if (section == SECTION::DPMR) {
+			if (::strcmp(key, "Enable") == 0)
+				m_dpmrEnabled = ::atoi(value) == 1;
+			else if (::strcmp(key, "Id") == 0)
+				m_dpmrId = value;
+			else if (::strcmp(key, "ChannelCode") == 0)
+				m_dpmrChannelCode = (::strcmp(value, "auto") == 0) ? -1 : ::atoi(value);
+			else if (::strcmp(key, "SelfOnly") == 0)
+				m_dpmrSelfOnly = ::atoi(value) == 1;
+			else if (::strcmp(key, "TXHang") == 0)
+				m_dpmrTXHang = (unsigned int)::atoi(value);
+			else if (::strcmp(key, "ModeHang") == 0)
+				m_dpmrModeHang = (unsigned int)::atoi(value);
+#endif
 #if defined(USE_POCSAG)
 		} else if (section == SECTION::POCSAG) {
 			if (::strcmp(key, "Enable") == 0)
@@ -1205,6 +1259,25 @@ bool CConf::read()
 			else if (::strcmp(key, "Debug") == 0)
 				m_m17NetworkDebug = ::atoi(value) == 1;
 #endif
+#if defined(USE_DPMR)
+		} else if (section == SECTION::DPMR_NETWORK) {
+			if (::strcmp(key, "Enable") == 0)
+				m_dpmrNetworkEnabled = ::atoi(value) == 1;
+			else if (::strcmp(key, "LocalAddress") == 0)
+				m_dpmrLocalAddress = value;
+			else if (::strcmp(key, "LocalPort") == 0)
+				m_dpmrLocalPort = (unsigned short)::atoi(value);
+			else if (::strcmp(key, "GatewayAddress") == 0)
+				m_dpmrGatewayAddress = value;
+			else if (::strcmp(key, "GatewayPort") == 0)
+				m_dpmrGatewayPort = (unsigned short)::atoi(value);
+			else if (::strcmp(key, "ModeHang") == 0)
+				m_dpmrNetworkModeHang = (unsigned int)::atoi(value);
+			else if (::strcmp(key, "Jitter") == 0)
+				m_dpmrNetworkJitter = (unsigned int)::atoi(value);
+			else if (::strcmp(key, "Debug") == 0)
+				m_dpmrNetworkDebug = ::atoi(value) == 1;
+#endif
 #if defined(USE_POCSAG)
 		} else if (section == SECTION::POCSAG_NETWORK) {
 			if (::strcmp(key, "Enable") == 0)
@@ -1348,7 +1421,7 @@ std::string CConf::getCWIdCallsign() const
 	return m_cwIdCallsign;
 }
 
-#if defined(USE_DMR) || defined(USE_P25)
+#if defined(USE_DMR) || defined(USE_P25) || defined(USE_DPMR)
 std::string CConf::getDMRIdLookupFile() const
 {
 	return m_dmrIdLookupFile;
@@ -1528,6 +1601,12 @@ float CConf::getModemNXDNTXLevel() const
 float CConf::getModemM17TXLevel() const
 {
 	return m_modemM17TXLevel;
+}
+#endif
+#if defined(USE_DPMR)
+float CConf::getModemDPMRTXLevel() const
+{
+	return m_modemDPMRTXLevel;
 }
 #endif
 
@@ -1964,6 +2043,38 @@ unsigned int CConf::getM17TXHang() const
 unsigned int CConf::getM17ModeHang() const
 {
 	return m_m17ModeHang;
+}
+#endif
+
+#if defined(USE_DPMR)
+bool CConf::getDPMREnabled() const
+{
+	return m_dpmrEnabled;
+}
+
+std::string CConf::getDPMRId() const
+{
+	return m_dpmrId;
+}
+
+int CConf::getDPMRChannelCode() const
+{
+	return m_dpmrChannelCode;
+}
+
+bool CConf::getDPMRSelfOnly() const
+{
+	return m_dpmrSelfOnly;
+}
+
+unsigned int CConf::getDPMRTXHang() const
+{
+	return m_dpmrTXHang;
+}
+
+unsigned int CConf::getDPMRModeHang() const
+{
+	return m_dpmrModeHang;
 }
 #endif
 
@@ -2405,6 +2516,48 @@ unsigned int CConf::getM17NetworkModeHang() const
 bool CConf::getM17NetworkDebug() const
 {
 	return m_m17NetworkDebug;
+}
+#endif
+
+#if defined(USE_DPMR)
+bool CConf::getDPMRNetworkEnabled() const
+{
+	return m_dpmrNetworkEnabled;
+}
+
+std::string CConf::getDPMRGatewayAddress() const
+{
+	return m_dpmrGatewayAddress;
+}
+
+unsigned short CConf::getDPMRGatewayPort() const
+{
+	return m_dpmrGatewayPort;
+}
+
+std::string CConf::getDPMRLocalAddress() const
+{
+	return m_dpmrLocalAddress;
+}
+
+unsigned short CConf::getDPMRLocalPort() const
+{
+	return m_dpmrLocalPort;
+}
+
+unsigned int CConf::getDPMRNetworkModeHang() const
+{
+	return m_dpmrNetworkModeHang;
+}
+
+unsigned int CConf::getDPMRNetworkJitter() const
+{
+	return m_dpmrNetworkJitter;
+}
+
+bool CConf::getDPMRNetworkDebug() const
+{
+	return m_dpmrNetworkDebug;
 }
 #endif
 
