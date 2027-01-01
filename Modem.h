@@ -57,8 +57,8 @@ public:
 	void setLights(const CLights& lights);
 	void setLightsDark(bool dark);
 	void setModeOffsets(const int* rxOffsets, const int* txOffsets);
-	void setModeParams(bool dstarEnabled, bool dmrEnabled, bool ysfEnabled, bool p25Enabled, bool nxdnEnabled, bool m17Enabled, bool pocsagEnabled, bool fmEnabled);
-	void setLevels(float rxLevel, float cwIdTXLevel, float dstarTXLevel, float dmrTXLevel, float ysfTXLevel, float p25TXLevel, float nxdnTXLevel, float m17TXLevel, float pocsagLevel, float fmTXLevel);
+	void setModeParams(bool dstarEnabled, bool dmrEnabled, bool ysfEnabled, bool p25Enabled, bool nxdnEnabled, bool m17Enabled, bool dpmrEnabled, bool pocsagEnabled, bool fmEnabled);
+	void setLevels(float rxLevel, float cwIdTXLevel, float dstarTXLevel, float dmrTXLevel, float ysfTXLevel, float p25TXLevel, float nxdnTXLevel, float m17TXLevel, float dpmrTXLevel, float pocsagLevel, float fmTXLevel);
 
 #if defined(USE_DMR)
 	void setDMRParams(unsigned int colorCode);
@@ -75,6 +75,9 @@ public:
 #endif
 #if defined(USE_M17)
 	void setM17Params(unsigned int txHang);
+#endif
+#if defined(USE_DPMR)
+	void setDPMRParams(unsigned int txHang);
 #endif
 	void setTransparentDataParams(unsigned int sendFrameType);
 
@@ -93,6 +96,7 @@ public:
 	bool hasP25() const;
 	bool hasNXDN() const;
 	bool hasM17() const;
+	bool hasDPMR() const;
 	bool hasPOCSAG() const;
 	bool hasFM() const;
 
@@ -124,6 +128,9 @@ public:
 #if defined(USE_M17)
 	unsigned int readM17Data(unsigned char* data);
 #endif
+#if defined(USE_DPMR)
+	unsigned int readDPMRData(unsigned char* data);
+#endif
 #if defined(USE_FM)
 	unsigned int readFMData(unsigned char* data);
 #endif
@@ -146,6 +153,9 @@ public:
 #endif
 #if defined(USE_M17)
 	bool hasM17Space() const;
+#endif
+#if defined(USE_DPMR)
+	bool hasDPMRSpace() const;
 #endif
 #if defined(USE_POCSAG)
 	bool hasPOCSAGSpace() const;
@@ -180,6 +190,9 @@ public:
 #endif
 #if defined(USE_M17)
 	bool writeM17Data(const unsigned char* data, unsigned int length);
+#endif
+#if defined(USE_DPMR)
+	bool writeDPMRData(const unsigned char* data, unsigned int length);
 #endif
 #if defined(USE_POCSAG)
 	bool writePOCSAGData(const unsigned char* data, unsigned int length);
@@ -260,6 +273,9 @@ private:
 #if defined(USE_M17)
 	unsigned int               m_m17TXHang;
 #endif
+#if defined(USE_DPMR)
+	unsigned int               m_dpmrTXHang;
+#endif
 	bool                       m_duplex;
 	bool                       m_rxInvert;
 	bool                       m_txInvert;
@@ -287,6 +303,9 @@ private:
 #endif
 #if defined(USE_M17)
 	float                      m_m17TXLevel;
+#endif
+#if defined(USE_DPMR)
+	float                      m_dpmrTXLevel;
 #endif
 #if defined(USE_POCSAG)
 	float                      m_pocsagTXLevel;
@@ -322,6 +341,9 @@ private:
 #endif
 #if defined(USE_M17)
 	bool                       m_m17Enabled;
+#endif
+#if defined(USE_DPMR)
+	bool                       m_dpmrEnabled;
 #endif
 #if defined(USE_POCSAG)
 	bool                       m_pocsagEnabled;
@@ -364,6 +386,10 @@ private:
 	CRingBuffer<unsigned char> m_rxM17Data;
 	CRingBuffer<unsigned char> m_txM17Data;
 #endif
+#if defined(USE_DPMR)
+	CRingBuffer<unsigned char> m_rxDPMRData;
+	CRingBuffer<unsigned char> m_txDPMRData;
+#endif
 #if defined(USE_POCSAG)
 	CRingBuffer<unsigned char> m_txPOCSAGData;
 #endif
@@ -397,6 +423,9 @@ private:
 #endif
 #if defined(USE_M17)
 	unsigned int               m_m17Space;
+#endif
+#if defined(USE_DPMR)
+	unsigned int               m_dpmrSpace;
 #endif
 #if defined(USE_POCSAG)
 	unsigned int               m_pocsagSpace;

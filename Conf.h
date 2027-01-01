@@ -61,7 +61,7 @@ public:
 	unsigned int getCWIdTime() const;
 	std::string  getCWIdCallsign() const;
 
-#if defined(USE_DMR) || defined(USE_P25)
+#if defined(USE_DMR) || defined(USE_P25) || defined(USE_DPMR)
 	// The DMR Id section
 	std::string  getDMRIdLookupFile() const;
 	unsigned int getDMRIdLookupTime() const;
@@ -116,6 +116,9 @@ public:
 #endif
 #if defined(USE_M17)
 	float        getModemM17TXLevel() const;
+#endif
+#if defined(USE_DPMR)
+	float        getModemDPMRTXLevel() const;
 #endif
 #if defined(USE_POCSAG)
 	float        getModemPOCSAGTXLevel() const;
@@ -230,6 +233,15 @@ public:
 	bool         getM17AllowEncryption() const;
 	unsigned int getM17TXHang() const;
 	unsigned int getM17ModeHang() const;
+#endif
+#if defined(USE_DPMR)
+	// The dPMR section
+	bool         getDPMREnabled() const;
+	std::string  getDPMRId() const;
+	int          getDPMRChannelCode() const;
+	bool         getDPMRSelfOnly() const;
+	unsigned int getDPMRTXHang() const;
+	unsigned int getDPMRModeHang() const;
 #endif
 
 	// WPSD: per-mode offsets, by MODE_OFFSETS index (D-Star, DMR, System
@@ -358,6 +370,17 @@ public:
 	unsigned int getM17NetworkModeHang() const;
 	bool         getM17NetworkDebug() const;
 #endif
+#if defined(USE_DPMR)
+	// The dPMR Network section
+	bool         getDPMRNetworkEnabled() const;
+	std::string  getDPMRGatewayAddress() const;
+	unsigned short getDPMRGatewayPort() const;
+	std::string  getDPMRLocalAddress() const;
+	unsigned short getDPMRLocalPort() const;
+	unsigned int getDPMRNetworkModeHang() const;
+	unsigned int getDPMRNetworkJitter() const;
+	bool         getDPMRNetworkDebug() const;
+#endif
 
 #if defined(USE_POCSAG)
 	// The POCSAG Network section
@@ -415,7 +438,7 @@ private:
 	unsigned int m_cwIdTime;
 	std::string  m_cwIdCallsign;
 
-#if defined(USE_DMR) || defined(USE_P25)
+#if defined(USE_DMR) || defined(USE_P25) || defined(USE_DPMR)
 	std::string  m_dmrIdLookupFile;
 	unsigned int m_dmrIdLookupTime;
 #endif
@@ -456,6 +479,7 @@ private:
 	float        m_modemP25TXLevel;
 	float        m_modemNXDNTXLevel;
 	float        m_modemM17TXLevel;
+	float        m_modemDPMRTXLevel;
 	float        m_modemPOCSAGTXLevel;
 	float        m_modemFMTXLevel;
 	std::string  m_modemRSSIMappingFile;
@@ -565,6 +589,14 @@ private:
 	unsigned int m_m17TXHang;
 #endif
 	unsigned int m_m17ModeHang;
+#if defined(USE_DPMR)
+	bool         m_dpmrEnabled;
+	std::string  m_dpmrId;
+	int          m_dpmrChannelCode;
+	bool         m_dpmrSelfOnly;
+	unsigned int m_dpmrTXHang;
+#endif
+	unsigned int m_dpmrModeHang;
 
 	int          m_modeRXOffset[MODE_OFFSETS];
 	int          m_modeTXOffset[MODE_OFFSETS];
@@ -692,6 +724,18 @@ private:
 	unsigned int m_m17NetworkModeHang;
 #if defined(USE_M17)
 	bool         m_m17NetworkDebug;
+#endif
+#if defined(USE_DPMR)
+	bool         m_dpmrNetworkEnabled;
+	std::string  m_dpmrGatewayAddress;
+	unsigned short m_dpmrGatewayPort;
+	std::string  m_dpmrLocalAddress;
+	unsigned short m_dpmrLocalPort;
+#endif
+	unsigned int m_dpmrNetworkModeHang;
+#if defined(USE_DPMR)
+	unsigned int m_dpmrNetworkJitter;
+	bool         m_dpmrNetworkDebug;
 #endif
 
 #if defined(USE_POCSAG)

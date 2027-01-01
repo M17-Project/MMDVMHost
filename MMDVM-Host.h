@@ -25,12 +25,14 @@
 #include "POCSAGControl.h"
 #include "DStarNetwork.h"
 #include "NXDNNetwork.h"
+#include "DPMRNetwork.h"
 #include "DStarControl.h"
 #include "DMRControl.h"
 #include "YSFControl.h"
 #include "P25Control.h"
 #include "NXDNControl.h"
 #include "M17Control.h"
+#include "DPMRControl.h"
 #include "NXDNLookup.h"
 #include "YSFNetwork.h"
 #include "P25Network.h"
@@ -90,6 +92,9 @@ private:
 #if defined(USE_M17)
 	CM17Control*    m_m17;
 #endif
+#if defined(USE_DPMR)
+	CDPMRControl*   m_dpmr;
+#endif
 #if defined(USE_POCSAG)
 	CPOCSAGControl* m_pocsag;
 #endif
@@ -113,6 +118,9 @@ private:
 #endif
 #if defined(USE_M17)
 	CM17Network*    m_m17Network;
+#endif
+#if defined(USE_DPMR)
+	CDPMRNetwork*   m_dpmrNetwork;
 #endif
 #if defined(USE_POCSAG)
 	CPOCSAGNetwork* m_pocsagNetwork;
@@ -139,6 +147,9 @@ private:
 #if defined(USE_M17)
 	unsigned int    m_m17RFModeHang;
 #endif
+#if defined(USE_DPMR)
+	unsigned int    m_dpmrRFModeHang;
+#endif
 #if defined(USE_FM)
 	unsigned int    m_fmRFModeHang;
 #endif
@@ -160,6 +171,9 @@ private:
 #if defined(USE_M17)
 	unsigned int    m_m17NetModeHang;
 #endif
+#if defined(USE_DPMR)
+	unsigned int    m_dpmrNetModeHang;
+#endif
 #if defined(USE_POCSAG)
 	unsigned int    m_pocsagNetModeHang;
 #endif
@@ -179,12 +193,13 @@ private:
 	bool            m_p25Enabled;
 	bool            m_nxdnEnabled;
 	bool            m_m17Enabled;
+	bool            m_dpmrEnabled;
 	bool            m_pocsagEnabled;
 	bool            m_fmEnabled;
 	bool            m_listenOnly;
 	bool            m_transmitOff;
 	unsigned int    m_cwIdTime;
-#if defined(USE_DMR) || defined(USE_P25)
+#if defined(USE_DMR) || defined(USE_P25) || defined(USE_DPMR)
 	CDMRLookup*     m_dmrLookup;
 #endif
 #if defined(USE_NXDN)
@@ -237,6 +252,9 @@ private:
 #endif
 #if defined(USE_M17)
 	bool createM17Network();
+#endif
+#if defined(USE_DPMR)
+	bool createDPMRNetwork();
 #endif
 #if defined(USE_POCSAG)
 	bool createPOCSAGNetwork();
